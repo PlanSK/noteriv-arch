@@ -1,0 +1,15 @@
+# makepkg build directories
+/src/
+/pkg/
+/Noteriv/
+
+# Built Arch packages and signatures
+*.pkg.tar.*
+
+# Build logs
+*.log
+*.log.*
+
+# Pacman repository databases
+/noteriv.db*
+/noteriv.files*
