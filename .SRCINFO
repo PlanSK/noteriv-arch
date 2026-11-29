@@ -1,0 +1,22 @@
+pkgbase = noteriv-git
+	pkgdesc = Modern Markdown editor with plugins, themes and Git/WebDAV sync
+	pkgver = 3.0.7.r278.ge91aa2b
+	pkgrel = 1
+	url = https://github.com/thejacedev/Noteriv
+	arch = x86_64
+	license = MIT
+	makedepends = git
+	makedepends = npm
+	makedepends = rust
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = libayatana-appindicator
+	depends = hicolor-icon-theme
+	provides = noteriv
+	conflicts = noteriv
+	options = !lto
+	options = !debug
+	source = Noteriv::git+https://github.com/thejacedev/Noteriv.git#branch=main
+	sha256sums = SKIP
+
+pkgname = noteriv-git
