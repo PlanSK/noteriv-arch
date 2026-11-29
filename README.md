@@ -149,17 +149,9 @@ The build requires the dependencies declared in `PKGBUILD`.
 
 ## Copyright and licensing
 
-The upstream Noteriv application is distributed under the MIT License.
+This packaging project is licensed under the MIT License. See [`LICENSE`](LICENSE).
 
-**Upstream copyright notice:**
-
-Copyright (c) 2026 Jace
-
-The original MIT license text and copyright notice are included in [`NOTERIV.LICENSE`](NOTERIV.LICENSE) and must be retained when redistributing the application or substantial portions of its source code.
-
-The packaging scripts, build workflows, and documentation in this repository are separate contributions. Their licensing is independent of the upstream Noteriv license and will be specified separately.
-
-See the [original MIT license](https://github.com/thejacedev/Noteriv/blob/main/LICENSE) for the complete terms.
+Noteriv is created and maintained by [Jace (@thejacedev)](https://github.com/thejacedev) and distributed under the MIT License. See the [upstream license](https://github.com/thejacedev/Noteriv/blob/main/LICENSE).
 
 ## Disclaimer
 
@@ -173,4 +165,4 @@ This is an unofficial third-party packaging project.
 
 ---
 
-Noteriv is created and maintained by [Jace (@thejacedev)](https://github.com/thejacedev).
+Maintained by [PlanSK](https://github.com/PlanSK).
