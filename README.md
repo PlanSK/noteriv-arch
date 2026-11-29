@@ -50,13 +50,13 @@ makepkg -si
 
 ## Copyright and licensing
 
-Noteriv is distributed under the MIT License.
+The upstream Noteriv application is distributed under the MIT License.
 
 **Upstream copyright notice:**
 
 Copyright (c) 2026 Jace
 
-The original MIT license and copyright notice must be retained when redistributing the application or substantial portions of its source code.
+The original MIT license text and copyright notice are included in [`NOTERIV.LICENSE`](NOTERIV.LICENSE) and must be retained when redistributing the application or substantial portions of its source code.
 
 The packaging scripts, build workflows, and documentation in this repository are separate contributions. Their licensing is independent of the upstream Noteriv license and will be specified separately.
 
