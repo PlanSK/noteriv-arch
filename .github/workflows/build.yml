@@ -1,0 +1,49 @@
+name: Build Arch Linux package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build noteriv-git
+    runs-on: ubuntu-latest
+
+    container:
+      image: archlinux:base-devel
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --needed --noconfirm \
+            git \
+            npm \
+            rust \
+            webkit2gtk-4.1 \
+            gtk3 \
+            libayatana-appindicator \
+            hicolor-icon-theme
+
+      - name: Prepare build user
+        run: |
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+
+      - name: Build package
+        run: |
+          runuser -u builder -- \
+            makepkg --cleanbuild --force --noconfirm
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: noteriv-git-package
+          path: "*.pkg.tar.zst"
+          if-no-files-found: error
+          retention-days: 14
