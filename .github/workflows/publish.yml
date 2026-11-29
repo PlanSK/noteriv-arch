@@ -1,0 +1,82 @@
+name: Publish pacman repository
+
+on:
+  workflow_run:
+    workflows:
+      - Build Arch Linux package
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare pacman repository
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Download package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: noteriv-git-package
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifact
+
+      - name: Create pacman repository
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            archlinux:base-devel \
+            bash -euo pipefail -c '
+              pacman -Syu --noconfirm
+
+              mkdir -p public/x86_64
+              cp artifact/*.pkg.tar.zst public/x86_64/
+
+              repo-add \
+                public/x86_64/noteriv.db.tar.gz \
+                public/x86_64/*.pkg.tar.zst
+
+              rm -f public/x86_64/noteriv.db \
+                    public/x86_64/noteriv.files
+
+              cp public/x86_64/noteriv.db.tar.gz \
+                 public/x86_64/noteriv.db
+
+              cp public/x86_64/noteriv.files.tar.gz \
+                 public/x86_64/noteriv.files
+
+              test -z "$(find public -type l -print -quit)"
+            '
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: prepare
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
