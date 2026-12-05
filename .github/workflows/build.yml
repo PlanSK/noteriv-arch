@@ -1,15 +1,24 @@
-name: Build Arch Linux package
+name: Build and Release Arch Linux package
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - PKGBUILD
+      - .SRCINFO
+      - .github/workflows/build.yml
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     name: Build noteriv-git
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
 
     container:
       image: archlinux:base-devel
@@ -36,14 +45,95 @@ jobs:
           chown -R builder:builder "$GITHUB_WORKSPACE"
 
       - name: Build package
+        id: build
         run: |
           runuser -u builder -- \
             makepkg --cleanbuild --force --noconfirm
 
-      - name: Upload package
+          package=$(find . -maxdepth 1 -type f \
+            -name 'noteriv-git-*.pkg.tar.zst' \
+            ! -name '*-debug-*' -print -quit)
+
+          test -n "$package"
+
+          pkgver=$(bsdtar -xOf "$package" .PKGINFO |
+            awk -F ' = ' '$1 == "pkgver" { print $2; exit }')
+
+          test -n "$pkgver"
+
+          tag="noteriv-git-$pkgver"
+
+          mkdir release
+          cp "$package" release/
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Upload package artifact
         uses: actions/upload-artifact@v7
         with:
-          name: noteriv-git-package
-          path: "*.pkg.tar.zst"
+          name: noteriv-git-release
+          path: release/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
+
+  release:
+    name: Sign and publish release
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download package artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: noteriv-git-release
+          path: release
+
+      - name: Sign package and create checksums
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          SIGNING_KEY: "282ACAD3370DB60ACE083180BB4054BB7278250D"
+        run: |
+          set -euo pipefail
+
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 -p "$GNUPGHOME"
+
+          printf '%s' "$GPG_PRIVATE_KEY" |
+            gpg --batch --import
+
+          package=$(find release -maxdepth 1 -type f \
+            -name 'noteriv-git-*.pkg.tar.zst' -print -quit)
+
+          test -n "$package"
+
+          printf '%s' "$GPG_PASSPHRASE" |
+            gpg --batch --yes \
+              --pinentry-mode loopback \
+              --passphrase-fd 0 \
+              --local-user "$SIGNING_KEY" \
+              --armor --detach-sign \
+              --output "$package.asc" \
+              "$package"
+
+          gpg --verify "$package.asc" "$package"
+
+          sha256sum "$package" "$package.asc" \
+            > release/SHA256SUMS
+
+          cp noteriv-repo-signing-public.asc release/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.tag }}
+          files: release/*
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          generate_release_notes: true
