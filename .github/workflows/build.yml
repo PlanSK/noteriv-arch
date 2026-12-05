@@ -124,8 +124,13 @@ jobs:
 
           gpg --verify "$package.asc" "$package"
 
-          sha256sum "$package" "$package.asc" \
-            > release/SHA256SUMS
+          (
+            cd release
+            sha256sum \
+              "$(basename "$package")" \
+              "$(basename "$package").asc" \
+              > SHA256SUMS
+          )
 
           cp noteriv-repo-signing-public.asc release/
 
