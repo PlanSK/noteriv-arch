@@ -8,15 +8,97 @@ on:
       - PKGBUILD
       - .SRCINFO
       - .github/workflows/build.yml
+
   workflow_dispatch:
+    inputs:
+      force:
+        description: Force package rebuild
+        required: false
+        type: boolean
+        default: false
+
+  schedule:
+    - cron: "17 6 * * *"
 
 permissions:
   contents: write
 
 jobs:
+  detect:
+    name: Detect upstream changes
+    runs-on: ubuntu-latest
+
+    outputs:
+      update: ${{ steps.check.outputs.update }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check upstream version
+        id: check
+        run: |
+          set -euo pipefail
+
+          git clone --quiet \
+            --branch main \
+            --single-branch \
+            https://github.com/thejacedev/Noteriv.git \
+            "$RUNNER_TEMP/Noteriv"
+
+          cd "$RUNNER_TEMP/Noteriv"
+
+          version=$(sed -n \
+            's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' \
+            desktop/package.json | head -n1)
+
+          test -n "$version"
+
+          count=$(git rev-list --count HEAD)
+          hash=$(git rev-parse --short HEAD)
+
+          upstream_pkgver=$(printf '%s.r%s.g%s' \
+            "$version" "$count" "$hash" | tr '-' '_')
+
+          cd "$GITHUB_WORKSPACE"
+
+          current_package=$(find releases -maxdepth 1 -type f \
+            -name 'noteriv-git-*.pkg.tar.zst' -print -quit)
+
+          if [ -z "$current_package" ]; then
+            echo "No published package found."
+            echo "update=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          current_filename=${current_package##*/}
+          current_full_pkgver=${current_filename#noteriv-git-}
+          current_full_pkgver=${current_full_pkgver%-x86_64.pkg.tar.zst}
+          current_pkgver=${current_full_pkgver%-*}
+
+          test -n "$current_pkgver"
+
+          echo "Published version: $current_pkgver"
+          echo "Upstream version:  $upstream_pkgver"
+
+          if [ "$upstream_pkgver" = "$current_pkgver" ]; then
+            echo "No upstream changes detected."
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New upstream version detected."
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build noteriv-git
+    needs: detect
+    if: >-
+      github.event_name == 'push' ||
+      inputs.force == true ||
+      needs.detect.outputs.update == 'true'
+
     runs-on: ubuntu-latest
+
     outputs:
       tag: ${{ steps.build.outputs.tag }}
 
@@ -47,6 +129,8 @@ jobs:
       - name: Build package
         id: build
         run: |
+          set -euo pipefail
+
           runuser -u builder -- \
             makepkg --cleanbuild --force --noconfirm
 
@@ -142,3 +226,25 @@ jobs:
           fail_on_unmatched_files: true
           overwrite_files: true
           generate_release_notes: true
+
+      - name: Update releases directory
+        run: |
+          set -euo pipefail
+
+          mkdir -p releases
+
+          rm -f releases/noteriv-git-*.pkg.tar.zst*
+          rm -f releases/SHA256SUMS
+          rm -f releases/noteriv-repo-signing-public.asc
+
+          cp release/* releases/
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add releases
+
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update release artifacts"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
